@@ -1,0 +1,22 @@
+{
+  // HRRR -> Zarr pipeline. Locally, `wrangler dev` simulates R2 and Queues
+  // under .wrangler/state, so nothing here touches a Cloudflare account.
+  "name": "hrrr-next",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "r2_buckets": [{ "binding": "HRRR", "bucket_name": "hrrr-zarr" }],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "hrrr-jobs" }],
+    "consumers": [{
+      "queue": "hrrr-jobs",
+      "max_batch_size": 4,
+      "max_batch_timeout": 1,
+      "max_retries": 5
+    }]
+  },
+  // Check NOAA for new forecast hours every 5 minutes.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "limits": { "cpu_ms": 60000 },
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HRRR next</title>
+<link rel="stylesheet" href="/build/maplibre-gl.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="row" id="fields"></header>
+<nav class="row" id="levels" aria-label="Pressure level" hidden></nav>
+<main id="map"></main>
+<section id="stats" hidden></section>
+<footer>
+  <div class="row" id="legendRow">
+    <div class="cell" id="legendTitle"></div>
+    <div class="cell" id="legendCell">
+      <div id="legendBar"></div>
+      <div id="legendTicks"></div>
+    </div>
+    <div class="cell" id="readout">&nbsp;</div>
+  </div>
+  <div class="row">
+    <button type="button" class="cell" id="play">Play</button>
+    <button type="button" class="cell" id="prev" aria-label="Previous hour">&lsaquo;</button>
+    <div class="cell" id="fhrLabel">F00</div>
+    <button type="button" class="cell" id="next" aria-label="Next hour">&rsaquo;</button>
+    <div class="cell" id="sliderCell">
+      <label class="sr-only" for="fhr">Forecast hour</label>
+      <input type="range" id="fhr" min="0" max="18" step="1" value="0">
+    </div>
+    <div class="cell" id="validTime"></div>
+    <div class="cell" id="status">Starting</div>
+    <label class="sr-only" for="run">Model run</label>
+    <select class="cell" id="run"></select>
+    <button type="button" class="cell" id="statsToggle">Pipeline</button>
+  </div>
+</footer>
+<script type="module" src="/build/main.js"></script>
+</body>
+</html>

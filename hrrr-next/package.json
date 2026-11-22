@@ -1,0 +1,19 @@
+{
+  "name": "hrrr-next",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:viewer": "esbuild viewer/main.js --bundle --format=esm --target=es2022 --outdir=public/build --loader:.json=json --minify --sourcemap && cp node_modules/maplibre-gl/dist/maplibre-gl.css node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/build/",
+    "dev": "npm run build:viewer && wrangler dev --test-scheduled --port 8787",
+    "tick": "curl -s -X POST localhost:8787/api/tick",
+    "scheduled": "curl -s 'localhost:8787/__scheduled?cron=*/5+*+*+*+*'"
+  },
+  "dependencies": {
+    "@carbonplan/zarr-layer": "0.13.0",
+    "maplibre-gl": "6.22.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "wrangler": "4.173.1"
+  }
+}
