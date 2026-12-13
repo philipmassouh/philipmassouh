@@ -187,6 +187,8 @@
   </div>
 
   <script>
+    // Stories live in an R2 bucket; Caddy serves it here (see deploy/Caddyfile).
+    const CONTENT = "content/";
     const main = document.getElementById("main");
     let index = null;
 
@@ -196,7 +198,7 @@
 
     async function loadIndex() {
       if (index) return index;
-      const r = await fetch("articles/index.json", { cache: "no-cache" });
+      const r = await fetch(CONTENT + "index.json", { cache: "no-cache" });
       index = r.ok ? await r.json() : [];
       const ticker = document.getElementById("ticker");
       if (index.length) {
@@ -235,7 +237,7 @@
     async function showArticle(slug) {
       const items = await loadIndex();
       const entry = items.find((a) => a.slug === slug);
-      const r = entry && (await fetch(`articles/${encodeURIComponent(slug)}.json`, { cache: "no-cache" }));
+      const r = entry && (await fetch(`${CONTENT}articles/${encodeURIComponent(slug)}.json`, { cache: "no-cache" }));
       if (!r || !r.ok) {
         main.innerHTML = `<a class="back" href="#">← All stories</a><p class="empty">That story slithered away.</p>`;
         return;
@@ -244,7 +246,7 @@
       document.title = `${a.headline} · SnakeNews`;
       const paras = a.body.split(/\n\s*\n/).filter((p) => p.trim()).map((p) => `<p>${esc(p.trim())}</p>`).join("");
       const player = entry.audio
-        ? `<div class="player"><div class="k">▶ Listen to this story</div><audio controls preload="none" src="audio/${encodeURIComponent(slug)}.mp3"></audio></div>`
+        ? `<div class="player"><div class="k">▶ Listen to this story</div><audio controls preload="none" src="${CONTENT}audio/${encodeURIComponent(slug)}.mp3"></audio></div>`
         : "";
       const source = a.source && a.source.url
         ? `<div class="source">Original reporting: <a href="${esc(a.source.url)}" rel="noopener noreferrer" target="_blank">${esc(a.source.name || a.source.url)}</a></div>`

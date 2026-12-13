@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-  # SnakeNews Daily calls this after pushing, since pushes made with
-  # GITHUB_TOKEN don't trigger other workflows.
-  workflow_call:
 
 jobs:
   deploy:

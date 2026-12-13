@@ -13,13 +13,10 @@ jobs:
   news:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-    outputs:
-      published: ${{ steps.commit.outputs.published }}
+      contents: read
+      actions: write  # for the keepalive step
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main
 
       - uses: actions/setup-python@v5
         with:
@@ -29,30 +26,21 @@ jobs:
 
       - run: pip install -r snakenews/requirements.txt
 
+      # Stories go straight to the R2 bucket, so there's nothing to commit or deploy.
       - name: Find, rewrite and narrate today's stories
         env:
           EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python snakenews/daily.py
 
-      - name: Commit new stories
-        id: commit
-        run: |
-          git add snakenews
-          if git diff --cached --quiet; then
-            echo "published=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git config user.name "SnakeNews Desk"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "SnakeNews for $(date -u +%F)"
-          git pull --rebase origin main
-          git push origin HEAD:main
-          echo "published=true" >> "$GITHUB_OUTPUT"
-
-  deploy:
-    needs: news
-    if: needs.news.outputs.published == 'true'
-    uses: ./.github/workflows/deploy.yml
-    secrets: inherit
+      # GitHub turns off schedules in public repos after 60 days without commits,
+      # and this job no longer commits. Re-enabling it on every run resets that.
+      - name: Keep the schedule alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable snakenews-daily.yml --repo "$GITHUB_REPOSITORY"

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Narrate SnakeNews articles in Philip's cloned ElevenLabs voice.
 
-Each article is snakenews/articles/<slug>.json with "headline", "summary" and
-"body" (paragraphs split by blank lines). Its narration goes to
-snakenews/audio/<slug>.mp3. Articles that already have audio are skipped
-unless --force is given.
+Reads articles/<slug>.json from R2 ("headline", "summary", "body" with
+paragraphs split by blank lines) and uploads its narration to audio/<slug>.mp3.
+Articles that already have audio are skipped unless --force is given.
 
     .venv/bin/pip install -r snakenews/requirements.txt
     .venv/bin/python snakenews/narrate.py            # every article missing audio
@@ -14,22 +13,23 @@ The SDK reads ELEVENLABS_API_KEY from the environment; locally it's loaded
 from .env.local at the repo root.
 """
 import argparse
-import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 HERE = Path(__file__).resolve().parent
-ARTICLES = HERE / "articles"
-AUDIO = HERE / "audio"
 
 # Must run before importing elevenlabs: the client reads ELEVENLABS_API_KEY
 # from the environment at import time.
 load_dotenv(HERE.parent / ".env.local")
 
 from elevenlabs import ElevenLabs, VoiceSettings  # noqa: E402
+
+import build  # noqa: E402
+import storage  # noqa: E402
 
 VOICE_ID = os.environ.get("SNAKENEWS_VOICE_ID", "fV7pNBVqy6h7C4RgTFUL")  # "Philip" clone
 MODEL_ID = "eleven_v4"
@@ -59,15 +59,10 @@ def chunk(paragraphs):
     return chunks
 
 
-def narrate(client, slug, force=False):
-    out = AUDIO / f"{slug}.mp3"
-    if out.exists() and not force:
-        print(f"skip {slug} (audio exists)")
-        return
-    article = json.loads((ARTICLES / f"{slug}.json").read_text())
+def synthesize(client, article, out_path):
+    """Write the article's narration to out_path as one MP3."""
     chunks = chunk(script_for(article))
-    tmp = out.with_suffix(".mp3.part")
-    with open(tmp, "wb") as f:
+    with open(out_path, "wb") as f:
         for i, text in enumerate(chunks):
             audio = client.text_to_speech.convert(
                 text=text,
@@ -81,8 +76,24 @@ def narrate(client, slug, force=False):
             )
             for piece in audio:
                 f.write(piece)
-    tmp.replace(out)
-    print(f"wrote {out.relative_to(HERE.parent)} ({len(chunks)} part(s))")
+    return len(chunks)
+
+
+def narrate(client, slug, article=None, force=False):
+    """Narrate one article and upload it to audio/<slug>.mp3. True if uploaded."""
+    key = f"audio/{slug}.mp3"
+    if not force and storage.exists(key):
+        print(f"skip {slug} (audio exists)")
+        return False
+    article = article or storage.get_json(f"articles/{slug}.json")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / f"{slug}.mp3"
+        parts = synthesize(client, article, path)
+        # A re-narration overwrites the same URL, so don't let browsers keep it for a year.
+        cache = "no-cache" if force else "public, max-age=31536000, immutable"
+        storage.put_file(key, path, "audio/mpeg", cache=cache)
+    print(f"uploaded {key} ({parts} part(s))")
+    return True
 
 
 def main():
@@ -91,13 +102,14 @@ def main():
     parser.add_argument("--force", action="store_true", help="re-narrate existing audio")
     args = parser.parse_args()
 
-    AUDIO.mkdir(exist_ok=True)
-    slugs = args.slugs or sorted(p.stem for p in ARTICLES.glob("*.json"))
+    slugs = args.slugs or [k.removeprefix("articles/").removesuffix(".json")
+                           for k in storage.keys("articles/")]
     if not slugs:
-        sys.exit("no articles in snakenews/articles")
+        sys.exit("no articles in the bucket")
     client = ElevenLabs()
     for slug in slugs:
-        narrate(client, slug, force=args.force)
+        if narrate(client, slug, force=args.force):
+            build.set_audio(slug)
 
 
 if __name__ == "__main__":

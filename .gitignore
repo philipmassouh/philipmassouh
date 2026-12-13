@@ -1,3 +1,11 @@
 # Local secrets written by `elevenlabs onboard`
 /.env.local
 /.venv
+__pycache__/
+# SnakeNews content lives in R2 (snakenews/storage.py), not in git.
+/snakenews/articles/
+/snakenews/audio/
+/snakenews/seen.json
+# Alchemy (infra/): dependencies and local state, which holds the R2 token.
+/infra/node_modules/
+/infra/.alchemy/

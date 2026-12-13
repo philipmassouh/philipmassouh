@@ -15,6 +15,17 @@ philipmassouh.com {
 	@snakenews path /snakenews /snakenews/*
 	header @snakenews X-Robots-Tag "noindex, nofollow"
 
+	# Stories and audio live under snakenews/ in the philipmassouh R2 bucket
+	# (infra/alchemy.run.ts). Serve its public r2.dev URL under the site so the
+	# page stays same-origin: /snakenews/content/x -> r2.dev/snakenews/x.
+	handle_path /snakenews/content/* {
+		rewrite * /snakenews{path}
+		reverse_proxy https://pub-9ae9759f1f304f2695951e4dd35adc6e.r2.dev {
+			header_up Host {upstream_hostport}
+			header_up -Cookie
+		}
+	}
+
 	# Aunt Donna's Wall: family only. DONNA_PASSWORD and the API keys live in
 	# /etc/caddy/donna.env (see bootstrap.sh). The page's front door stores the
 	# password in a cookie, and every /donna API needs a matching cookie.
