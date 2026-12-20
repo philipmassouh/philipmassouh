@@ -81,6 +81,17 @@ philipmassouh.com {
 		}
 	}
 
+	# /hrrr-next's data: Zarr that hrrr-pipeline.service writes to /srv/hrrr.
+	# Shards never change once written; the JSON (runs.json, metadata) does.
+	handle_path /hrrr-next/data/* {
+		root * /srv/hrrr
+		@json path *.json
+		header @json Cache-Control "no-cache"
+		@shard not path *.json
+		header @shard Cache-Control "public, max-age=86400"
+		file_server
+	}
+
 	file_server
 }
 

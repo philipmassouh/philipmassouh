@@ -1,0 +1,4 @@
+node_modules/
+# Pipeline output when run locally (on the VPS it goes to /srv/hrrr).
+data/
+# public/build is committed: the site deploys it as-is, like hrrr/index.html.

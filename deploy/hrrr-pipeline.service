@@ -1,0 +1,31 @@
+# The HRRR -> Zarr pipeline for /hrrr-next (hrrr-next/pipeline/main.js).
+# Converts new NOAA HRRR hours into /srv/hrrr, which Caddy serves at
+# /hrrr-next/data/. Runs as the hrrr user, which can write only /srv/hrrr.
+[Unit]
+Description=HRRR to Zarr pipeline
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /srv/site/hrrr-next/pipeline/main.js
+Environment=HRRR_DATA=/srv/hrrr
+# Oldest runs are deleted past this size. A run with every level is ~2.7 GB
+# on average (~5.5 GB for a 48-hour run).
+Environment=HRRR_MAX_GB=15
+Environment=HRRR_CONCURRENCY=2
+User=hrrr
+Group=hrrr
+Restart=always
+RestartSec=30
+# Background work: the web server and tabs API go first.
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=1500M
+ProtectSystem=strict
+ReadWritePaths=/srv/hrrr
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

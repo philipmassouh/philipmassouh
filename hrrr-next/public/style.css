@@ -1,0 +1,65 @@
+:root {
+  --ink: #000;
+  --paper: #fff;
+  --rule: 2px solid var(--ink);
+  --font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --h: 40px;
+}
+*, *::before, *::after { box-sizing: border-box; border-radius: 0; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font: 700 12px/1.2 var(--font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+}
+button, select, input { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.row { display: flex; align-items: stretch; min-height: var(--h); border-bottom: var(--rule); overflow-x: auto; }
+.cell {
+  display: flex; align-items: center; padding: 0 12px;
+  border: 0; border-right: var(--rule); white-space: nowrap; background: var(--paper);
+}
+button.cell, select.cell { cursor: pointer; }
+button.cell:hover, select.cell:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cell.on { color: var(--paper); background: var(--ink); }
+select.cell { appearance: none; -webkit-appearance: none; }
+
+header.row { border-bottom: var(--rule); }
+.row[hidden] { display: none; }
+#levels { flex-shrink: 0; }
+#levels .cell { font-weight: 400; }
+#levels .cell.on { font-weight: 700; }
+#map { flex: 1; min-height: 0; }
+footer { border-top: var(--rule); }
+footer .row:last-child { border-bottom: 0; }
+
+#legendCell { flex: 1; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; min-width: 200px; }
+#legendBar { height: 10px; border-bottom: var(--rule); }
+#legendTicks { position: relative; height: 12px; font-size: 10px; }
+#legendTicks span { position: absolute; transform: translateX(-50%); }
+#legendTicks span:first-child { transform: none; }
+#legendTicks span:last-child { transform: translateX(-100%); }
+#readout { min-width: 220px; }
+#sliderCell { flex: 1; min-width: 120px; }
+#fhr { width: 100%; accent-color: var(--ink); }
+#status { min-width: 120px; }
+
+#stats {
+  max-height: 40vh; overflow: auto; padding: 8px 12px;
+  border-top: var(--rule); text-transform: none; font-weight: 400;
+}
+#stats p { margin: 0 0 8px; font-weight: 700; }
+#stats table { border-collapse: collapse; width: 100%; }
+#stats th, #stats td { text-align: right; padding: 2px 8px; border-bottom: 1px solid #ccc; white-space: nowrap; }
+#stats th:first-child, #stats td:first-child { text-align: left; }
+
+@media (max-width: 640px) {
+  #readout, #validTime { display: none; }
+}

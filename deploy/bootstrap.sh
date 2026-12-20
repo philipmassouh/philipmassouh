@@ -21,7 +21,7 @@ echo "==> Installing packages"
 apt-get update
 apt-get -y upgrade
 apt-get -y install curl debian-keyring debian-archive-keyring apt-transport-https \
-  git gnupg python3 rsync ufw unattended-upgrades
+  git gnupg python3 rsync ufw unattended-upgrades nodejs
 
 if [ ! -f /etc/apt/sources.list.d/caddy-stable.list ]; then
   curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
@@ -94,6 +94,23 @@ if [ -f "$TABS_DB" ]; then
     || echo "tabs migration failed; see journalctl -u tabs-restart" >&2
 else
   echo "no $TABS_DB yet: upload it to pm's home and re-run provision.sh" >&2
+fi
+
+echo "==> Setting up the HRRR pipeline"
+# hrrr-next/pipeline needs Node 18+ (fetch, CompressionStream) and no npm
+# packages. Ubuntu 24.04's nodejs is 18; 22.04's is too old.
+NODE_MAJOR=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+if [ "$NODE_MAJOR" -ge 18 ]; then
+  id hrrr >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin hrrr
+  install -d -m 755 -o hrrr -g hrrr /srv/hrrr
+  install -m 644 "$SITE/deploy/hrrr-pipeline.service" "$SITE/deploy/hrrr-restart.service" \
+    "$SITE/deploy/hrrr-restart.path" /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable --now hrrr-restart.path
+  systemctl enable hrrr-pipeline.service
+  systemctl restart hrrr-pipeline.service
+else
+  echo "node is $NODE_MAJOR, the HRRR pipeline needs 18+: skipping it" >&2
 fi
 
 echo "==> Setting up API keys for /donna"

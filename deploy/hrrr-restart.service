@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart the HRRR pipeline
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart hrrr-pipeline.service

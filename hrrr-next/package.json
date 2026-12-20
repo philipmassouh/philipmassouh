@@ -1,0 +1,22 @@
+{
+  "name": "hrrr-next",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:viewer": "esbuild viewer/main.js --bundle --format=esm --target=es2022 --outdir=public/build --loader:.json=json --minify && cp node_modules/maplibre-gl/dist/maplibre-gl.css node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/build/",
+    "dev": "npm run build:viewer && node dev/serve.js",
+    "pipeline": "node pipeline/main.js",
+    "once": "node pipeline/main.js once",
+    "ingest": "node pipeline/main.js ingest"
+  },
+  "dependencies": {
+    "@carbonplan/zarr-layer": "0.13.0",
+    "maplibre-gl": "6.22.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

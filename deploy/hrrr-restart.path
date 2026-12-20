@@ -1,0 +1,13 @@
+# Restarts the HRRR pipeline when a deploy pulls new pipeline code, so the
+# deploy user needs no sudo.
+[Unit]
+Description=Watch the HRRR pipeline code for deploys
+
+[Path]
+PathChanged=/srv/site/hrrr-next/pipeline
+PathChanged=/srv/site/hrrr-next/shared
+PathChanged=/srv/site/hrrr/src/grib2.js
+Unit=hrrr-restart.service
+
+[Install]
+WantedBy=multi-user.target
