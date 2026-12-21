@@ -1,0 +1,23 @@
+{
+  "name": "philipmassouh-infra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "profile": "./with-passphrase.sh alchemy profile edit",
+    "plan": "./with-passphrase.sh alchemy deploy --dry-run --env-file ../.env.local",
+    "deploy": "./with-passphrase.sh alchemy deploy --env-file ../.env.local",
+    "env": "./with-passphrase.sh bun write-env.ts"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "^2.0.0-beta.88",
+    "@alchemy.run/github": "2.0.0-beta.88",
+    "@effect/platform-bun": "^4.2.1",
+    "@effect/platform-node": "^4.2.1",
+    "alchemy": "^2.0.0-beta.88",
+    "effect": "^4.2.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "5"
+  }
+}

@@ -1,40 +1,57 @@
 #!/usr/bin/env python3
-"""Write snakenews/articles/index.json, the list the page loads.
+"""Maintain index.json in R2, the story list the page loads.
 
-Run after adding or narrating articles:
+daily.py and narrate.py keep it current as they go. Run this by hand only to
+rebuild it from scratch from every article and MP3 in the bucket:
 
-    python3 snakenews/build.py
+    .venv/bin/python snakenews/build.py
 
-Each article is snakenews/articles/<slug>.json:
+Each article (articles/<slug>.json) has:
     headline, summary, body   the SnakeNews rewrite (body: paragraphs split by blank lines)
     date                      YYYY-MM-DD the incident was reported
     location                  e.g. "Maricopa County, AZ"
     source                    {"name": ..., "url": ...} of the original story (optional)
 """
-import json
-from pathlib import Path
+import storage
 
-HERE = Path(__file__).resolve().parent
-ARTICLES = HERE / "articles"
-AUDIO = HERE / "audio"
 FIELDS = ("headline", "summary", "date", "location")
 
 
-def main():
-    items = []
-    for path in sorted(ARTICLES.glob("*.json")):
-        if path.name == "index.json":
-            continue
-        article = json.loads(path.read_text())
-        missing = [f for f in FIELDS if not article.get(f)]
-        if missing:
-            raise SystemExit(f"{path.name}: missing {', '.join(missing)}")
-        item = {"slug": path.stem, **{f: article[f] for f in FIELDS}}
-        item["audio"] = (AUDIO / f"{path.stem}.mp3").exists()
-        item["words"] = len(article.get("body", "").split())
-        items.append(item)
+def entry(slug, article, audio):
+    missing = [f for f in FIELDS if not article.get(f)]
+    if missing:
+        raise ValueError(f"{slug}: missing {', '.join(missing)}")
+    return {"slug": slug, **{f: article[f] for f in FIELDS},
+            "audio": audio, "words": len(article.get("body", "").split())}
+
+
+def save(items):
     items.sort(key=lambda a: (a["date"], a["slug"]), reverse=True)
-    (ARTICLES / "index.json").write_text(json.dumps(items, indent=1) + "\n")
+    storage.put_json("index.json", items)
+
+
+def upsert(*entries):
+    """Add or replace entries in index.json, matched by slug."""
+    slugs = {e["slug"] for e in entries}
+    items = [i for i in storage.get_json("index.json", default=[]) if i["slug"] not in slugs]
+    save(items + list(entries))
+
+
+def set_audio(slug, audio=True):
+    items = storage.get_json("index.json", default=[])
+    for item in items:
+        if item["slug"] == slug:
+            item["audio"] = audio
+    save(items)
+
+
+def main():
+    audio = {k.removeprefix("audio/").removesuffix(".mp3") for k in storage.keys("audio/")}
+    items = []
+    for key in storage.keys("articles/"):
+        slug = key.removeprefix("articles/").removesuffix(".json")
+        items.append(entry(slug, storage.get_json(key), slug in audio))
+    save(items)
     print(f"indexed {len(items)} article(s)")
 
 

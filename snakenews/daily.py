@@ -4,15 +4,16 @@
 1. Find: DeepSeek searches the live web with Exa (web_search / get_contents
    tools) and returns new US snakebite incidents we haven't covered.
 2. Rewrite: for each one, Exa fetches the article text and DeepSeek writes the
-   long SnakeNews version as snakenews/articles/<slug>.json.
-3. Narrate each new article (narrate.py) and rebuild the index (build.py).
+   long SnakeNews version.
+3. Narrate it (narrate.py), then upload the article and add it to index.json.
+   Everything lives in the R2 bucket (storage.py); nothing is written to the repo.
 
     .venv/bin/python snakenews/daily.py               # full run
     .venv/bin/python snakenews/daily.py --dry-run     # find only, print candidates
     .venv/bin/python snakenews/daily.py --no-audio    # skip ElevenLabs
 
 Keys come from the environment (locally, .env.local at the repo root):
-EXA_API_KEY, DEEPSEEK_API_KEY, ELEVENLABS_API_KEY.
+EXA_API_KEY, DEEPSEEK_API_KEY, ELEVENLABS_API_KEY, and the R2_* ones storage.py lists.
 """
 import argparse
 import json
@@ -25,8 +26,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 HERE = Path(__file__).resolve().parent
-ARTICLES = HERE / "articles"
-SEEN = HERE / "seen.json"  # source URLs already covered or rejected
 
 load_dotenv(HERE.parent / ".env.local")
 
@@ -34,6 +33,7 @@ from exa_py import Exa  # noqa: E402
 from openai import OpenAI  # noqa: E402
 
 import build  # noqa: E402
+import storage  # noqa: E402
 
 MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-v4-pro")
 MAX_STORIES = int(os.environ.get("SNAKENEWS_MAX_STORIES", "3"))
@@ -100,17 +100,8 @@ def deepseek():
 
 
 def load_seen():
-    return json.loads(SEEN.read_text()) if SEEN.exists() else []
-
-
-def covered_urls():
-    urls = set(load_seen())
-    for path in ARTICLES.glob("*.json"):
-        if path.name != "index.json":
-            src = json.loads(path.read_text()).get("source") or {}
-            if src.get("url"):
-                urls.add(src["url"])
-    return sorted(urls)
+    """Source URLs already covered or rejected."""
+    return storage.get_json("seen.json", default=[])
 
 
 def parse_json(content):
@@ -122,7 +113,7 @@ def parse_json(content):
 
 def find_stories(llm, exa, today):
     start = today - timedelta(days=LOOKBACK_DAYS)
-    seen = covered_urls()
+    seen = load_seen()
     prompt = FIND_PROMPT.format(
         start=start.isoformat(), today=today.isoformat(),
         seen="\n".join(f"- {u}" for u in seen[-200:]) or "(none yet)", max=MAX_STORIES,
@@ -147,12 +138,13 @@ def slugify(text, today):
     words = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-").split("-")
     slug = f"{today.isoformat()}-{'-'.join(words[:8])}"
     n, candidate = 2, slug
-    while (ARTICLES / f"{candidate}.json").exists():
+    while storage.exists(f"articles/{candidate}.json"):
         candidate, n = f"{slug}-{n}", n + 1
     return candidate
 
 
 def rewrite(llm, exa, story, today):
+    """Return (slug, article), or None if the source couldn't be read."""
     page = exa.get_contents([story["url"]], text=True).results
     text = page[0].text if page and page[0].text else ""
     if len(text) < 400:
@@ -170,9 +162,8 @@ def rewrite(llm, exa, story, today):
     article = parse_json(reply.choices[0].message.content)
     article["source"] = {"name": story.get("outlet") or story["url"], "url": story["url"]}
     slug = slugify(article["headline"], today)
-    (ARTICLES / f"{slug}.json").write_text(json.dumps(article, indent=2) + "\n")
-    print(f"  wrote articles/{slug}.json ({len(article['body'].split())} words)")
-    return slug
+    print(f"  wrote {slug} ({len(article['body'].split())} words)")
+    return slug, article
 
 
 def main():
@@ -193,23 +184,24 @@ def main():
     if not stories:
         print("no new snake news today")
 
-    slugs = []
-    seen = load_seen()
-    for story in stories:
-        print(f"rewriting {story['url']}")
-        slug = rewrite(llm, exa, story, today)
-        seen.append(story["url"])
-        if slug:
-            slugs.append(slug)
-    SEEN.write_text(json.dumps(sorted(set(seen)), indent=1) + "\n")
-
-    if slugs and not args.no_audio:
+    voice = None
+    if stories and not args.no_audio:
         import narrate
         from elevenlabs import ElevenLabs
         voice = ElevenLabs()
-        for slug in slugs:
-            narrate.narrate(voice, slug)
-    build.main()
+
+    seen = load_seen()
+    for story in stories:
+        print(f"rewriting {story['url']}")
+        result = rewrite(llm, exa, story, today)
+        seen.append(story["url"])
+        if result:
+            slug, article = result
+            # Audio first, so the story only shows up once it can be played.
+            audio = bool(voice) and narrate.narrate(voice, slug, article=article)
+            storage.put_json(f"articles/{slug}.json", article, cache="public, max-age=300")
+            build.upsert(build.entry(slug, article, audio))
+        storage.put_json("seen.json", sorted(set(seen)))
 
 
 if __name__ == "__main__":
