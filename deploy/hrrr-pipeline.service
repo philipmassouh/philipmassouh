@@ -9,10 +9,11 @@ Wants=network-online.target
 [Service]
 ExecStart=/usr/bin/node /srv/site/hrrr-next/pipeline/main.js
 Environment=HRRR_DATA=/srv/hrrr
-# Oldest runs are deleted past this size. A run with every level is ~2.7 GB
-# on average (~5.5 GB for a 48-hour run).
-Environment=HRRR_MAX_GB=15
-Environment=HRRR_CONCURRENCY=2
+# Oldest runs are deleted past this size. The server has 1 CPU, 950 MB RAM
+# and ~20 GB free; one job at a time peaks near 300 MB. A run with every level
+# is ~2.7 GB on average (~5.5 GB for a 48-hour run).
+Environment=HRRR_MAX_GB=8
+Environment=HRRR_CONCURRENCY=1
 User=hrrr
 Group=hrrr
 Restart=always
@@ -20,7 +21,7 @@ RestartSec=30
 # Background work: the web server and tabs API go first.
 Nice=10
 IOSchedulingClass=idle
-MemoryMax=1500M
+MemoryMax=500M
 ProtectSystem=strict
 ReadWritePaths=/srv/hrrr
 ProtectHome=yes
