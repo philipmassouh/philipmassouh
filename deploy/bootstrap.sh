@@ -55,7 +55,7 @@ if [ ! -d "$SITE/.git" ]; then
 fi
 runuser -u deploy -- git -C "$SITE" fetch origin
 runuser -u deploy -- git -C "$SITE" checkout "$BRANCH"
-runuser -u deploy -- git -C "$SITE" pull --ff-only
+runuser -u deploy -- git -C "$SITE" reset --hard "origin/$BRANCH"
 
 echo "==> Installing deploy command"
 install -m 755 "$SITE/deploy/site-deploy.sh" /usr/local/bin/site-deploy

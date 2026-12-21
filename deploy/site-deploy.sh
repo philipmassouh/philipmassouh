@@ -6,7 +6,9 @@ set -euo pipefail
 SITE=/srv/site
 WWW=/var/www/philipmassouh.com/html
 
-git -C "$SITE" pull --ff-only
+# Reset rather than pull, so a rewritten main (history purge) still deploys.
+git -C "$SITE" fetch origin
+git -C "$SITE" reset --hard "@{upstream}"
 rsync -a --delete --exclude '.*' --exclude src --exclude build.py "$SITE/hrrr/" "$WWW/hrrr/"
 rsync -a --delete --exclude '.*' "$SITE/food/" "$WWW/food/"
 rsync -a --delete --exclude '.*' "$SITE/donna/" "$WWW/donna/"
